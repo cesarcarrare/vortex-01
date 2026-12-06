@@ -1,26 +1,52 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import {
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 
-interface AudioDeckProps {
-  src?: string;
-  title?: string;
+interface Track {
+  id: string;
+  title: string;
+  file: string;
 }
 
-export function AudioDeck({
-  src = `${import.meta.env.BASE_URL}audio/track.mp3`,
-  title = 'VORTEX.01 // AMBIENT DECK',
-}: AudioDeckProps) {
+const PLAYLIST: Track[] = [
+  { id: '01', title: 'One Track', file: 'audio/track-01.mp3' },
+  { id: '02', title: 'Rain on the Fire Escape', file: 'audio/track-02.mp3' },
+  { id: '03', title: 'Noite de Álibi', file: 'audio/track-03.mp3' },
+];
+
+export function AudioDeck() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [trackIndex, setTrackIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(0.45);
   const [muted, setMuted] = useState(false);
-  const [missingFile, setMissingFile] = useState(false);
+  const [hasError, setHasError] = useState(false);
+
+  const currentTrack = PLAYLIST[trackIndex];
+  const currentSrc = `${import.meta.env.BASE_URL}${currentTrack.file}`;
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = muted ? 0 : volume;
   }, [volume, muted]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.load();
+    if (isPlaying) {
+      audio.play().catch(() => {
+        setIsPlaying(false);
+      });
+    }
+  }, [trackIndex]);
 
   const handleTogglePlay = async () => {
     const audio = audioRef.current;
@@ -33,57 +59,87 @@ export function AudioDeck({
     }
 
     try {
-      setMissingFile(false);
+      setHasError(false);
       await audio.play();
       setIsPlaying(true);
     } catch {
       setIsPlaying(false);
-      setMissingFile(true);
+      setHasError(true);
     }
+  };
+
+  const handlePrev = () => {
+    setHasError(false);
+    setTrackIndex((prev) => (prev - 1 + PLAYLIST.length) % PLAYLIST.length);
+  };
+
+  const handleNext = () => {
+    setHasError(false);
+    setTrackIndex((prev) => (prev + 1) % PLAYLIST.length);
   };
 
   return (
     <aside
-      aria-label="Controle de áudio ambiente"
+      aria-label="Player de música ambiente"
       className="fixed right-4 bottom-4 z-40 border border-[#605D5B]/60 bg-[#0B0C0D]/95 backdrop-blur-md"
     >
       <audio
         ref={audioRef}
-        src={src}
-        loop
+        src={currentSrc}
         preload="none"
-        onEnded={() => setIsPlaying(false)}
+        onEnded={handleNext}
         onError={() => {
           setIsPlaying(false);
-          setMissingFile(true);
+          setHasError(true);
         }}
       />
 
       <div className="flex items-center gap-3 px-3 py-2.5">
-        <button
-          type="button"
-          onClick={handleTogglePlay}
-          aria-label={isPlaying ? 'Pausar música' : 'Tocar música'}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center transition-colors duration-150 ${
-            isPlaying
-              ? 'bg-[#FA5F05] text-[#0B0C0D]'
-              : 'bg-[#131517] text-[#F6F6F6] hover:bg-[#FA5F05] hover:text-[#0B0C0D]'
-          }`}
-        >
-          {isPlaying ? (
-            <Pause className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Play className="h-4 w-4 translate-x-[1px]" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center border border-[#605D5B]/50 bg-[#131517]">
+          <button
+            type="button"
+            onClick={handlePrev}
+            aria-label="Faixa anterior"
+            className="flex h-9 w-8 items-center justify-center text-[#A1A1AA] transition-colors duration-150 hover:text-[#F6F6F6]"
+          >
+            <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
 
-        <div className="min-w-[148px]">
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            aria-label={isPlaying ? 'Pausar música' : 'Tocar música'}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center transition-colors duration-150 ${
+              isPlaying
+                ? 'bg-[#FA5F05] text-[#0B0C0D]'
+                : 'bg-[#1b1e21] text-[#F6F6F6] hover:bg-[#FA5F05] hover:text-[#0B0C0D]'
+            }`}
+          >
+            {isPlaying ? (
+              <Pause className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Play className="h-4 w-4 translate-x-[1px]" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNext}
+            aria-label="Próxima faixa"
+            className="flex h-9 w-8 items-center justify-center text-[#A1A1AA] transition-colors duration-150 hover:text-[#F6F6F6]"
+          >
+            <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="w-[172px]">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[12px] font-medium text-[#F6F6F6]">
-              {title}
+            <span className="truncate font-mono text-[12px] font-medium text-[#F6F6F6]">
+              {currentTrack.id}/{String(PLAYLIST.length).padStart(2, '0')} ·{' '}
+              {currentTrack.title}
             </span>
             <span
-              className="flex h-3 items-end gap-[2px]"
+              className="flex h-3 shrink-0 items-end gap-[2px]"
               aria-hidden="true"
             >
               <span
@@ -110,9 +166,9 @@ export function AudioDeck({
             </span>
           </div>
 
-          {missingFile ? (
+          {hasError ? (
             <p className="mt-0.5 font-mono text-[11px] text-[#FA5F05]">
-              Faixa indisponível em /audio/track.mp3
+              Erro ao carregar faixa
             </p>
           ) : (
             <div className="mt-1.5 flex items-center gap-2">
